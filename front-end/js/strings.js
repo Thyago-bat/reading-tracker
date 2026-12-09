@@ -36,6 +36,7 @@ App.Strings = {
     deathDate: 'Death date',
     title: 'Title *',
     authors: 'Authors',
+    newAuthors: 'Create author(s), one name per line',
     publicationYear: 'Original publication year',
     form: 'Form',
     mode: 'Mode of expression',
@@ -58,6 +59,7 @@ App.Strings = {
     yes: 'Yes',
     no: 'No',
     publicationYearHint: 'Negative years mean BC',
+    newAuthorsHint: 'e.g. Jane Doe',
     newThemesHint: 'e.g. Memory, Family',
     optionalFirstReading: 'Optional first reading',
     firstReadingDetails: 'First reading details',
@@ -105,7 +107,10 @@ App.Strings = {
     resetConfirm: 'Delete all changes and restore the instructor seed data?',
     clearReadingFields: 'Changing status clears year read and grade. Continue?',
     needReadYear: 'A year read is required when status is Read.',
-    startError: 'Could not start the app: {error} Start it with a local web server.',
+    invalidNumber: 'Enter a valid number.',
+    authorNameTooLong: 'Author names can have up to 255 characters.',
+    requestError: 'The request failed (HTTP {status}).',
+    startError: 'Could not start the app: {error} Check that the Reading Tracker server is running.',
   },
 };
  

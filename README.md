@@ -1,106 +1,146 @@
 # Reading Tracker
- 
-A browser-based reading tracker for organizing authors, books, and reading records. This repository is currently being prepared for **Delivery 1 (front-end only)** of the Web Development course assignment at UNIFAL-MG.
- 
-The first delivery uses vanilla HTML, CSS, and JavaScript. Data is loaded from the instructor-provided seed file and saved in the browser's `localStorage`; there is no back-end or remote database in this delivery.
- 
-## Delivery schedule
- 
-| Delivery | Scope | Due date | Git tag |
-|---|---|---|---|
-| 1 – Front-end | HTML, CSS, JavaScript, seed data, and `localStorage` | Nov 20, 2026, 23:59 (Brasília) | `delivery-1` |
-| 2 – Full stack | Spring Boot REST API, persistence, and front-end integration | Dec 11, 2026, 23:59 (Brasília) | `delivery-2` |
- 
-## Current front-end features
- 
-- Dashboard metrics for books, authors, readings, and average grade.
-- Reading status distribution and grade-range visualizations.
-- Reading log sorted by title, authors, status, year read, or grade. Missing values are shown as `-`.
-- Search in the current section: readings, books, or authors. Search checks relevant visible data, including book themes and author names.
-- Pagination for readings, books, and authors, with up to 25 records per page.
-- Create, edit, and delete authors, books, and reading records.
-- Optional creation of a first reading while adding a book, including its status, year, grade, priority, recommendation, and notes.
-- Existing authors and themes can be selected when creating or editing a book; new themes can also be entered.
-- Status-aware reading form and validation for required fields, dates, years, grades, references, and allowed status transitions.
-- An author linked to a book cannot be deleted. Deleting a book asks for confirmation and also removes its readings.
-- Seed data is loaded on first use. **Reset data** restores the original seed and discards browser-local changes.
-- Warm library-inspired interface colors and responsive layout.
- 
-## Run the application
- 
-The application must be served over HTTP because it loads `data/seed.json` with `fetch`; opening `index.html` directly with a `file://` URL will not work.
- 
-1. Open the repository in Visual Studio Code.
-2. Install the **Live Server** extension if it is not already installed.
-3. Open `front-end/index.html` and select **Open with Live Server**.
-4. Use the address opened by Live Server, usually `http://127.0.0.1:5500/front-end/`.
- 
-No Java, Node.js, npm, or build step is required for Delivery 1 (Java version: not applicable until Delivery 2). The first launch loads `front-end/data/seed.json` into `localStorage`; subsequent launches use the saved browser data. Use **Reset data** to reload the seed.
- 
-## Project structure
- 
-```text
-.
-├── README.md
-├── .gitignore
-└── front-end/
-    ├── index.html
-    ├── css/
-    │   └── tracker.css       # Application styles
-    ├── data/
-    │   └── seed.json         # Instructor-provided initial data
-    └── js/
-        ├── strings.js        # All interface text, fixed lists and messages
-        ├── store.js          # All data access (seed loading, localStorage); errors use the API format
-        ├── validation.js     # Form validation rules
-        ├── render.js         # Tables, metrics, charts, search, and pagination
-        └── main.js           # Forms, event handling, and application flow
-```
- 
-All data access goes through `store.js`. Its functions are asynchronous and, when an operation fails, throw an error with the same structure the API will send in Delivery 2: `{ status, message, errors: [{ field, message }] }` (400 for invalid data, 404 for a missing record, 409 for an author linked to books or a duplicate theme). In Delivery 2 only `store.js` is rewritten to call the API.
- 
+
+Delivery 2 of the UNIFAL-MG Web Development assignment. The app manages a book catalog, an author index, and a reading log. Each book can have several readings. The interface also includes search, pagination, and the Delivery 1 dashboard charts.
+
+Books and authors are listed alphabetically. The book filters combine author, publication year, form, fiction or non-fiction, and theme. The author filters combine nationality, birth year, and death year. The book form has searchable author and theme lists, and selections are kept while searching.
+
+The flag in the header switches between English (US) and Português (Brasil). English is the default. The browser saves only the language preference locally. Book titles, author names, and stored API values keep their original spelling.
+
+## Run locally
+
+Use JDK **21 or newer**. Verified with Java **21.0.11**, Spring Boot **4.0.6**, and Maven **3.9.12** via the Maven Wrapper. The first run downloads Maven and the project dependencies.
+
+1. Open a terminal in the repository root.
+2. Start the application with the command for your platform.
+
+   Windows PowerShell:
+
+   ```powershell
+   .\mvnw.cmd spring-boot:run
+   ```
+
+   Linux or macOS:
+
+   ```sh
+   ./mvnw spring-boot:run
+   ```
+
+3. Open [Reading Tracker](http://localhost:8080).
+
+Run the integration tests with `./mvnw test` or `.\mvnw.cmd test` on Windows. Tests run the REST API on dynamically assigned ports and create separate temporary H2 files.
+
+## Implementation
+
+- `back-end/src/main/java` contains the Java application. Controllers handle HTTP and JSON errors, services enforce rules and manage transactions, and JPA repositories access the database. The model package contains the entities and API record shapes.
+- `front-end/` contains the vanilla HTML, CSS, and JavaScript. Maven copies these files into the classpath's `static/` directory during the build. Spring Boot serves the interface and API from the same origin. All browser data access uses relative URLs through `front-end/js/store.js`.
+- H2 stores application data in `data/readingtracker.mv.db`. Startup imports `back-end/src/main/resources/seed.json` into an empty database. It contains 27 countries, 101 authors, 135 themes, 143 books, and 143 readings.
+- **Reset data** asks for confirmation and replaces the database contents with the seed in one transaction. H2 assigns new IDs and the importer remaps all relationships. Use IDs returned by the API in subsequent requests.
+
 ## Requirement checklist
- 
-Status: **Implemented**, **Partially implemented** or **Not implemented**.
- 
-### Core requirements
- 
-| ID | Requirement | Delivery 1 | Notes |
+
+| ID | Status | Scope |
+|---|---|---|
+| FR-01 | Implemented | Author CRUD and linked-author deletion conflict listing the book titles |
+| FR-02 | Implemented | Book CRUD, existing author and theme selection, and in-form creation of authors and themes |
+| FR-03 | Implemented | Reading CRUD and rereads, optional first reading in the same save, and confirmed book deletion with a reading count and transactional cascade |
+| FR-04 | Implemented | Five statuses, required year for Read, confirmation before clearing year and grade, and priority cleared on leaving Want to read |
+| FR-05 | Implemented | Five sortable columns, missing values shown as `-` and sorted last, default year descending then ID ascending |
+| FR-06 | Implemented | Server validation, field messages, and conflict messages |
+| FR-07 | Implemented | Initial seed, file persistence across restarts, and confirmed transactional reset |
+| FR-08 | Partial | Search across the readings, books, and authors screens, with combined filters on the books and authors screens |
+| FR-12 | Partial, carried over | Dashboard totals and average grade |
+| FR-13 | Partial, carried over | Reading status and grade-range charts |
+
+## REST API
+
+| Method | Path | Purpose | Success |
 |---|---|---|---|
-| FR-01 | Manage authors | Implemented | Create, edit, delete. An author linked to a book cannot be deleted; the message names the books. |
-| FR-02 | Manage books | Implemented | Authors and themes selected from existing records; new themes can be created in the book form. |
-| FR-03 | Manage readings | Implemented | Readings added from the book list or the log; optional first reading in the book form; deleting a book asks for confirmation and removes its readings. |
-| FR-04 | Status workflow | Implemented | Year read required for Read; priority cleared when leaving Want to read; clearing year read and grade asks for confirmation. |
-| FR-05 | Reading log | Implemented | Sortable by every column (default: year read, newest first, then ID); missing values shown as `-` and sorted after filled values. |
-| FR-06 | Validation | Implemented | Section 4 rules; messages appear next to each field; invalid data is never saved. |
-| FR-07 | Seed data | Implemented | `seed.json` loaded on first use; **Reset data** asks for confirmation and restores it; new IDs continue after the highest seed ID. |
- 
-### Optional exercises (not graded)
- 
-| ID | Requirement | Status | Notes |
-|---|---|---|---|
-| FR-08 | Filters and search | Partially implemented | Search (partial, case-insensitive) in readings, books and authors; no filters by status, year, author, form or theme. |
-| FR-09 | Wishlist | Not implemented | |
-| FR-10 | Books by century | Not implemented | |
-| FR-11 | Authors by nationality | Not implemented | |
-| FR-12 | Statistics | Partially implemented | Overall totals and average grade only; per-year, nationality, form and top-10 statistics not implemented. |
-| FR-13 | Charts | Partially implemented | Reading status distribution and grade ranges (SVG, no library); FR-12 statistics not charted. |
-| FR-14 | Autofill from Open Library | Not implemented | |
-| FR-15 | Import and export | Not implemented | |
-| FR-16 | Users and login | Not implemented | Delivery 2 only. |
-| FR-17 | External database with Docker | Not implemented | Delivery 2 only. |
-| FR-18 | DTOs and global error handling | Not implemented | Delivery 2 only. |
- 
-## Delivery 2
- 
-The Spring Boot API, server-side persistence, and integration with this front-end are not part of the current delivery. Update this section when those features are implemented, including Java version, run instructions, and API endpoint examples.
- 
-## Libraries
- 
-Vanilla HTML, CSS and JavaScript only, with no external libraries. The only external resource is Google Fonts (DM Sans and Playfair Display), loaded in `tracker.css`. No library needed instructor approval.
- 
+| GET | `/api/authors` | List authors | 200 |
+| POST | `/api/authors` | Create an author | 201 |
+| GET, PUT, DELETE | `/api/authors/{id}` | Get, update, or delete an author | 200, 200, 204 |
+| GET | `/api/books` | List books | 200 |
+| POST | `/api/books` | Create a book, optionally with new authors, new themes, and a first reading | 201 |
+| GET, PUT, DELETE | `/api/books/{id}` | Get or update a book, or delete it with its readings | 200, 200, 204 |
+| GET, POST | `/api/books/{id}/readings` | List or create readings for a book | 200, 201 |
+| GET | `/api/readings` | List all readings in default log order | 200 |
+| PUT, DELETE | `/api/readings/{id}` | Update or delete a reading | 200, 204 |
+| GET, POST | `/api/themes` | List themes or create one | 200, 201 |
+| GET | `/api/countries` | List the fixed countries | 200 |
+| POST | `/api/reset` | Replace all data with the seed | 204 |
+
+Send JSON bodies with `Content-Type: application/json`. Create requests use database-generated IDs. The IDs below illustrate responses from one database.
+
+### Create an author
+
+`POST /api/authors`
+
+```json
+{"name":"Example Author","countryId":null,"birthDate":"1980-04-12","deathDate":null}
+```
+
+`201 Created`
+
+```json
+{"id":102,"name":"Example Author","countryId":null,"birthDate":"1980-04-12","deathDate":null}
+```
+
+### Create a book and its first reading
+
+`POST /api/books`
+
+```json
+{
+  "title":"Example Book",
+  "authorIds":[102],
+  "publicationYear":2015,
+  "form":"Novel",
+  "mode":"Prose",
+  "content":"Fiction",
+  "themeIds":[],
+  "newThemes":["Coastal Towns"],
+  "firstReading":{"status":"Want to read","priority":"Medium","recommendedBy":"A friend"}
+}
+```
+
+`201 Created`
+
+```json
+{
+  "id":144,"title":"Example Book","authorIds":[102],"publicationYear":2015,
+  "form":"Novel","mode":"Prose","content":"Fiction","themeIds":[136]
+}
+```
+
+`newAuthors` and `newThemes` accept optional arrays of names for book creation and updates. In the form, enter one new author per line and separate new themes with commas. Existing names are matched case-insensitively. New authors start with a name and can be completed on the Authors screen. `firstReading` is optional on creation. Its book is assigned by the server. The book, new authors and themes, and reading are committed together. The response contains the book, and `GET /api/books/144/readings` returns the first reading.
+
+### Add another reading
+
+`POST /api/books/144/readings`
+
+```json
+{"status":"Read","yearRead":2025,"grade":8.5,"notes":"Finished on vacation."}
+```
+
+`201 Created`
+
+```json
+{
+  "id":145,"bookId":144,"status":"Read","yearRead":2025,"grade":8.5,
+  "recommendedBy":null,"priority":null,"notes":"Finished on vacation."
+}
+```
+
+An invalid request returns `400`. A missing resource returns `404`. A blocked author deletion or a duplicate author or theme name returns `409`. The error shape is shared, with an empty `errors` array for `404` and `409`.
+
+```json
+{
+  "status":400,
+  "message":"Validation failed",
+  "errors":[{"field":"yearRead","message":"Year read is required when status is Read."}]
+}
+```
+
 ## Team members
- 
 
 | Name | Student ID | GitHub |
 |---|---|---|
@@ -111,26 +151,22 @@ Vanilla HTML, CSS and JavaScript only, with no external libraries. The only exte
 | Bartholomeu Vitor Neto | 2024.1.08.043 | [BartholomeuVitor](https://github.com/BartholomeuVitor) |
 
 ## AI usage
- 
-Record AI assistance used by each team member in accordance with the assignment instructions.
- 
-| Tool | Used for | Parts affected |
+
+| Tool | Delivery | Use and affected parts |
 |---|---|---|
-| OpenAI Codex | Assisted with the front-end implementation and README updates. | `front-end/`, `README.md` |
-| Claude | Drafted the README; reviewed the front-end against the assignment statement; rewrote `store.js` to throw errors in the API format (400/404/409) and moved the linked-author check and the book cascade delete into it; reformatted the JavaScript; fixed editing an author without changing the name; fixed sorting of books without authors; moved interface text into `strings.js`. | `README.md`, `front-end/js/store.js`, `main.js`, `render.js`, `strings.js`, `validation.js` (formatting only) |
- 
-## Video
- 
-Delivery 2 video: _to be added_.
- 
-## Team workflow
- 
-- Each team member should commit their own work with a message describing the change.
-- Pull the latest changes before starting work and before pushing.
-- Tag the commit submitted for each delivery before the deadline. For Delivery 1:
- 
-  ```bash
-  git tag delivery-1
-  git push origin delivery-1
-  ```
- 
+| OpenAI Codex | 1 | Assisted with the front end and README. |
+| Claude | 1 | Drafted and reviewed the README. Updated the browser store error format and deletion rules. Helped with formatting, author editing, sorting, and centralized UI text. |
+| OpenAI Codex | 2 | Used to interpret requirements, implement the Spring Boot API and persistence, integrate the existing front end, write and run checks, and draft the README and recording outline. Affected the Maven setup, `back-end/`, `front-end/`, and the submission documentation. |
+
+## Video and submission
+
+Video link: **pending team recording and upload**. See [the recording outline](VIDEO-ROTEIRO.md) for a demonstration under 15 minutes.
+
+The team must record and upload the video with access via its link, add the link here, agree on a self-assessment from 0.0 to 5.0, publish the repository and tag, and send the submission email by **December 11, 2026, 23:59 Brasília time**.
+
+```sh
+git tag delivery-2
+git push origin delivery-2
+```
+
+Tag the reviewed commit selected for grading. One team member sends the public repository link, video link, and self-assessment to `pagliares@bcc.unifal-mg.edu.br` with the subject `Reading Tracker – Delivery 2 – [student names]` and copies the other members.

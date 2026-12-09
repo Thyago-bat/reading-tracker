@@ -1,7 +1,7 @@
 window.App = window.App || {};
 App.Render = (function () {
   'use strict';
-  const S = App.Strings;
+  const { strings: S, text: t, compare, searchKey } = App.Locale;
   const esc = value =>
     String(value ?? '').replace(
       /[&<>"']/g,
@@ -16,9 +16,9 @@ App.Render = (function () {
   const bookName = (id, books) => books.find(b => b.id === id)?.title || '-';
   const PAGE_SIZE = 25;
   function pageRecords(records, query, page) {
-    const q = (query || '').trim().toLocaleLowerCase();
+    const q = searchKey(query);
     const filtered = q
-      ? records.filter(r => r.searchText.toLocaleLowerCase().includes(q))
+      ? records.filter(r => searchKey(r.searchText).includes(q))
       : records;
     const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)),
       current = Math.min(Math.max(1, page || 1), pages);
@@ -53,6 +53,7 @@ App.Render = (function () {
       title: bookName(r.bookId, db.books),
       authors: authorNames(db.books.find(b => b.id === r.bookId)?.authorIds, db.authors),
     }));
+    // Mantém os valores ausentes no fim e usa o ID para desempatar.
     records.sort((a, b) => {
       const av = a[sortKey],
         bv = b[sortKey],
@@ -63,13 +64,13 @@ App.Render = (function () {
         const cmp =
           typeof av === 'number' && typeof bv === 'number'
             ? av - bv
-            : String(av).localeCompare(String(bv), undefined, { sensitivity: 'base' });
+            : compare(sortKey === 'status' ? t(av) : av, sortKey === 'status' ? t(bv) : bv);
         if (cmp) return cmp * sortDirection;
       }
       return a.id - b.id;
     });
     records.forEach(
-      r => (r.searchText = [r.title, r.authors, r.status, r.yearRead, r.grade].join(' ')),
+      r => (r.searchText = [r.title, r.authors, r.status, t(r.status), r.yearRead, r.grade].join(' ')),
     );
     const result = pageRecords(records, query, page);
     pager('#reading-pager', result);
@@ -77,19 +78,21 @@ App.Render = (function () {
       ? result.records
           .map(
             r =>
-              `<tr><td><strong>${esc(r.title)}</strong></td><td>${esc(empty(r.authors))}</td><td><span class="pill">${esc(r.status)}</span></td><td>${esc(empty(r.yearRead))}</td><td>${esc(empty(r.grade))}</td><td><div class="actions"><button class="text-button" data-action="edit-reading" data-id="${r.id}">${S.table.edit}</button><button class="text-button danger" data-action="delete-reading" data-id="${r.id}">${S.table.delete}</button></div></td></tr>`,
+              `<tr><td><strong>${esc(r.title)}</strong></td><td>${esc(empty(r.authors))}</td><td><span class="pill">${esc(t(r.status))}</span></td><td>${esc(empty(r.yearRead))}</td><td>${esc(empty(r.grade))}</td><td><div class="actions"><button class="text-button" data-action="edit-reading" data-id="${r.id}">${S.table.edit}</button><button class="text-button danger" data-action="delete-reading" data-id="${r.id}">${S.table.delete}</button></div></td></tr>`,
           )
           .join('')
       : `<tr><td class="empty" colspan="6">${S.table.noReadings}</td></tr>`;
   }
   function books(db, query = '', page = 1) {
-    const records = db.books.map(b => {
+    const records = App.CatalogFilters.books(db.books).map(b => {
       const themes = (b.themeIds || [])
         .map(id => db.themes.find(t => t.id === id)?.name)
         .filter(Boolean)
         .join(', ');
       return {
         ...b,
+        formLabel: t(b.form),
+        contentLabel: t(b.content),
         themes,
         authors: authorNames(b.authorIds, db.authors),
         searchText: [
@@ -99,32 +102,36 @@ App.Render = (function () {
           b.form,
           b.mode,
           b.content,
+          t(b.form),
+          t(b.mode),
+          t(b.content),
           themes,
         ].join(' '),
       };
     });
+    records.sort((a, b) => compare(a.title, b.title) || a.id - b.id);
     const result = pageRecords(records, query, page);
     pager('#book-pager', result);
     document.querySelector('#book-rows').innerHTML = result.total
       ? result.records
           .map(
             b =>
-              `<tr><td><strong>${esc(b.title)}</strong></td><td>${esc(empty(b.authors))}</td><td>${esc(empty(b.publicationYear))}</td><td>${esc(empty(b.form))}</td><td>${esc(b.themes || '-')}</td><td><div class="actions"><button class="text-button" data-action="edit-book" data-id="${b.id}">${S.table.edit}</button><button class="text-button" data-action="add-book-reading" data-id="${b.id}">${S.table.addReading}</button><button class="text-button danger" data-action="delete-book" data-id="${b.id}">${S.table.delete}</button></div></td></tr>`,
+              `<tr><td><strong>${esc(b.title)}</strong></td><td>${esc(empty(b.authors))}</td><td>${esc(empty(b.publicationYear))}</td><td>${esc(empty(b.formLabel))}</td><td>${esc(empty(b.contentLabel))}</td><td>${esc(b.themes || '-')}</td><td><div class="actions"><button class="text-button" data-action="edit-book" data-id="${b.id}">${S.table.edit}</button><button class="text-button" data-action="add-book-reading" data-id="${b.id}">${S.table.addReading}</button><button class="text-button danger" data-action="delete-book" data-id="${b.id}">${S.table.delete}</button></div></td></tr>`,
           )
           .join('')
-      : `<tr><td class="empty" colspan="6">${S.table.noBooks}</td></tr>`;
+      : `<tr><td class="empty" colspan="7">${S.table.noBooks}</td></tr>`;
   }
   function authors(db, query = '', page = 1) {
-    const records = db.authors.map(a => ({
-      ...a,
-      nationality: db.countries.find(c => c.id === a.countryId)?.name || '-',
-      searchText: [
-        a.name,
-        db.countries.find(c => c.id === a.countryId)?.name,
-        a.birthDate,
-        a.deathDate,
-      ].join(' '),
-    }));
+    const records = App.CatalogFilters.authors(db.authors).map(a => {
+      const country = db.countries.find(c => c.id === a.countryId)?.name;
+      const nationality = t(country) || '-';
+      return {
+        ...a,
+        nationality,
+        searchText: [a.name, country, nationality, a.birthDate, a.deathDate].join(' '),
+      };
+    });
+    records.sort((a, b) => compare(a.name, b.name) || a.id - b.id);
     const result = pageRecords(records, query, page);
     pager('#author-pager', result);
     document.querySelector('#author-rows').innerHTML = result.total
@@ -162,7 +169,7 @@ App.Render = (function () {
         const width = (counts[i] / total) * 100;
         const x = offset;
         offset += width;
-        return `<rect class="status-${i}" x="${x}" y="0" width="${width}" height="12"><title>${esc(s)}: ${counts[i]}</title></rect>`;
+        return `<rect class="status-${i}" x="${x}" y="0" width="${width}" height="12"><title>${esc(t(s))}: ${counts[i]}</title></rect>`;
       })
       .join('');
     document.querySelector('#status-chart').innerHTML =
@@ -170,7 +177,7 @@ App.Render = (function () {
     document.querySelector('#status-legend').innerHTML = statuses
       .map(
         (s, i) =>
-          `<span><i class="legend-dot status-${i}"></i>${esc(s)} <b>${counts[i]}</b></span>`,
+          `<span><i class="legend-dot status-${i}"></i>${esc(t(s))} <b>${counts[i]}</b></span>`,
       )
       .join('');
     const bins = [

@@ -1,13 +1,14 @@
 window.App = window.App || {};
 App.Main = (function () {
   'use strict';
-  const S = App.Strings,
+  const { strings: S, text: t, error: translateError, compare, searchKey } = App.Locale,
     V = App.Validation;
   let db,
     sortKey = 'yearRead',
     sortDirection = -1,
     noticeTimer,
     searchQuery = '',
+    activePage = 'readings',
     pages = { readings: 1, books: 1, authors: 1 };
   const $ = (selector, root = document) => root.querySelector(selector);
   const esc = value =>
@@ -24,6 +25,7 @@ App.Main = (function () {
   }
   async function refresh() {
     db = await App.Store.getAll();
+    App.CatalogFilters.refresh(db);
     render();
   }
   function render() {
@@ -40,8 +42,21 @@ App.Main = (function () {
       )
       .join('');
   }
-  function selectList(id, list, selected, multiple = false) {
-    return `<select id="${id}" ${multiple ? 'multiple' : ''}>${multiple ? '' : `<option value="">${S.form.select}</option>`}${list.map(o => `<option value="${o.id}" ${(multiple ? (selected || []).includes(o.id) : selected === o.id) ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select>`;
+  function selectList(id, list, selected) {
+    const options = [...list].sort((a, b) => compare(a.name, b.name));
+    return `<select id="${id}"><option value="">${S.form.select}</option>${selectOptions(
+      options.map(option => ({ value: option.id, label: option.name })), selected,
+    )}</select>`;
+  }
+  function searchableChoices(id, title, placeholder, list, selected) {
+    const options = [...list].sort((a, b) => compare(a.name, b.name));
+    const choices = options.map(option => `<label class="choice">
+      <input type="checkbox" value="${option.id}" ${selected.includes(option.id) ? 'checked' : ''}>
+      <span>${esc(option.name)}</span></label>`).join('');
+    return `<input type="search" id="${id}" placeholder="${esc(placeholder)}" data-choice-search>
+      <div class="choice-list" role="group" aria-label="${esc(title)}">
+        ${choices}<p class="choice-empty" ${choices ? 'hidden' : ''}>${t('No matching options')}</p>
+      </div>`;
   }
   function openForm(kind, record = {}, extra = {}) {
     const editing = Boolean(record.id),
@@ -53,7 +68,7 @@ App.Main = (function () {
         field(
           S.labels.name,
           'name',
-          `<input id="name" maxlength="160" required value="${esc(record.name || '')}">`,
+          `<input id="name" maxlength="255" required value="${esc(record.name || '')}">`,
           true,
         ),
       );
@@ -61,7 +76,9 @@ App.Main = (function () {
         field(
           S.labels.nationality,
           'countryId',
-          selectList('countryId', db.countries, record.countryId || ''),
+          selectList('countryId', db.countries.map(country => ({
+            ...country, name: t(country.name),
+          })), record.countryId || ''),
         ),
       );
       fields.push(
@@ -84,7 +101,7 @@ App.Main = (function () {
         field(
           S.labels.title,
           'title',
-          `<input id="title" maxlength="250" required value="${esc(record.title || '')}">`,
+          `<input id="title" maxlength="255" required value="${esc(record.title || '')}">`,
           true,
         ),
       );
@@ -92,7 +109,15 @@ App.Main = (function () {
         field(
           S.labels.authors,
           'authorIds',
-          selectList('authorIds', db.authors, record.authorIds || [], true),
+          searchableChoices('authorIds', S.labels.authors, t('Search authors…'), db.authors, record.authorIds || []),
+          true,
+        ),
+      );
+      fields.push(
+        field(
+          S.labels.newAuthors,
+          'newAuthors',
+          `<textarea id="newAuthors" rows="2" placeholder="${S.form.newAuthorsHint}"></textarea>`,
           true,
         ),
       );
@@ -108,7 +133,7 @@ App.Main = (function () {
           S.labels.form,
           'form',
           `<select id="form"><option value="">${S.form.select}</option>${selectOptions(
-            S.forms.map(x => ({ value: x, label: x })),
+            S.forms.map(x => ({ value: x, label: t(x) })),
             record.form || '',
           )}</select>`,
         ),
@@ -118,7 +143,7 @@ App.Main = (function () {
           S.labels.mode,
           'mode',
           `<select id="mode"><option value="">${S.form.select}</option>${selectOptions(
-            S.modes.map(x => ({ value: x, label: x })),
+            S.modes.map(x => ({ value: x, label: t(x) })),
             record.mode || '',
           )}</select>`,
         ),
@@ -128,7 +153,7 @@ App.Main = (function () {
           S.labels.content,
           'content',
           `<select id="content"><option value="">${S.form.select}</option>${selectOptions(
-            S.contents.map(x => ({ value: x, label: x })),
+            S.contents.map(x => ({ value: x, label: t(x) })),
             record.content || '',
           )}</select>`,
         ),
@@ -137,7 +162,7 @@ App.Main = (function () {
         field(
           S.labels.themes,
           'themeIds',
-          selectList('themeIds', db.themes, record.themeIds || [], true),
+          searchableChoices('themeIds', S.labels.themes, t('Search themes…'), db.themes, record.themeIds || []),
           true,
         ),
       );
@@ -176,7 +201,8 @@ App.Main = (function () {
       );
       fields.push(readingFields(record));
     }
-    $('#form-kicker').textContent = kind.toUpperCase();
+    const kicker = { author: 'Author', book: 'Book', reading: 'Reading record' };
+    $('#form-kicker').textContent = t(kicker[kind]).toUpperCase();
     $('#form-title').textContent = title;
     $('#form-fields').innerHTML = fields.join('');
     const form = $('#editor-form');
@@ -194,12 +220,12 @@ App.Main = (function () {
   function readingFields(record = {}, prefix = '') {
     const status = record.status || 'Want to read';
     return (
-      `<div class="section-title">${prefix ? S.form.firstReadingDetails : S.form.readingDetails}</div>` +
+      `<div ${prefix ? 'id="first-details"' : ''} class="section-title">${prefix ? S.form.firstReadingDetails : S.form.readingDetails}</div>` +
       field(
         S.labels.status,
         `${prefix}status`,
         `<select id="${prefix}status">${selectOptions(
-          S.statuses.map(x => ({ value: x, label: x })),
+          S.statuses.map(x => ({ value: x, label: t(x) })),
           status,
         )}</select>`,
       ) +
@@ -217,14 +243,14 @@ App.Main = (function () {
         S.labels.priority,
         `${prefix}priority`,
         `<select id="${prefix}priority"><option value="">${S.form.select}</option>${selectOptions(
-          S.priorities.map(x => ({ value: x, label: x })),
+          S.priorities.map(x => ({ value: x, label: t(x) })),
           record.priority || '',
         )}</select>`,
       ) +
       field(
         S.labels.recommendedBy,
         `${prefix}recommendedBy`,
-        `<input id="${prefix}recommendedBy" maxlength="160" value="${esc(record.recommendedBy || '')}">`,
+        `<input id="${prefix}recommendedBy" value="${esc(record.recommendedBy || '')}">`,
       ) +
       field(
         S.labels.notes,
@@ -240,6 +266,7 @@ App.Main = (function () {
       const box = el.closest('.field,.section-title');
       if (box) box.hidden = !show;
     });
+    if (show) updateReadingFields($('#first-status').value, 'first-');
   }
   function updateReadingFields(status, prefix) {
     const allowYear = ['Read', 'Abandoned'].includes(status),
@@ -254,6 +281,7 @@ App.Main = (function () {
     set('grade', allowGrade);
     set('priority', allowPriority);
   }
+  // Confirma a mudança antes de apagar o ano ou a nota preenchidos.
   function onStatusChange(select, prefix) {
     const next = select.value,
       previous = select.dataset.previousStatus || 'Want to read';
@@ -274,6 +302,9 @@ App.Main = (function () {
   }
   function readForm(kind) {
     const get = id => $('#' + id)?.value ?? '';
+    const selected = id => Array.from(document.querySelectorAll(
+      `[data-field="${id}"] .choice input:checked`,
+    ), input => Number(input.value));
     if (kind === 'author')
       return {
         name: get('name').trim(),
@@ -282,19 +313,17 @@ App.Main = (function () {
         deathDate: get('deathDate') || null,
       };
     if (kind === 'book') {
-      const names = get('newThemes')
-        .split(',')
-        .map(s => s.trim())
-        .filter(Boolean);
+      const names = (id, separator) => get(id).split(separator).map(name => name.trim()).filter(Boolean);
       return {
         title: get('title').trim(),
-        authorIds: [...$('#authorIds').selectedOptions].map(o => Number(o.value)),
+        authorIds: selected('authorIds'),
         publicationYear: get('publicationYear') === '' ? null : Number(get('publicationYear')),
         form: get('form') || null,
         mode: get('mode') || null,
         content: get('content') || null,
-        themeIds: [...$('#themeIds').selectedOptions].map(o => Number(o.value)),
-        newThemes: names,
+        themeIds: selected('themeIds'),
+        newAuthors: names('newAuthors', '\n'),
+        newThemes: names('newThemes', ','),
       };
     }
     const p = kind === 'first-reading' ? 'first-' : '';
@@ -312,21 +341,28 @@ App.Main = (function () {
     document.querySelectorAll('[data-error]').forEach(el => (el.textContent = ''));
     document.querySelectorAll('.field').forEach(el => el.classList.remove('invalid'));
     for (const [key, msg] of Object.entries(errors)) {
-      const hint = $(`[data-error="${key}"]`);
+      const hint = $(`[data-error="${CSS.escape(key)}"]`);
       if (hint) {
-        hint.textContent = msg;
+        hint.textContent = translateError(msg);
         hint.closest('.field').classList.add('invalid');
       }
     }
   }
-  // Shows an error from the store (same format as the API): 400 next to the fields, others in a message
-  function showStoreError(error, prefix = '') {
-    if (error.status === 400 && error.errors && error.errors.length) {
+  // Associa cada erro da API ao campo correspondente, inclusive na primeira leitura.
+  function showStoreError(error) {
+    if ([400, 409].includes(error.status) && error.errors?.length) {
       const fieldErrors = {};
-      for (const item of error.errors) fieldErrors[prefix + item.field] = item.message;
+      const unmapped = [];
+      for (const item of error.errors) {
+        const field = item.field.replace(/^firstReading\./, 'first-').replace(/\[.*$/, '');
+        const hint = $(`[data-error="${CSS.escape(field)}"]`);
+        if (hint && !hint.closest('.field').hidden) fieldErrors[field] = item.message;
+        else unmapped.push(item.message);
+      }
       showErrors(fieldErrors);
+      if (unmapped.length) alert(unmapped.map(translateError).join('\n'));
     } else {
-      alert(error.message);
+      alert(translateError(error.message));
     }
   }
   async function submitForm(event) {
@@ -334,21 +370,15 @@ App.Main = (function () {
     const form = $('#editor-form'),
       kind = form.dataset.kind,
       id = Number(form.dataset.id) || null;
-    let value;
-    let newThemeNames = [];
-    if (kind === 'book') {
-      value = readForm('book');
-      newThemeNames = value.newThemes;
-      delete value.newThemes;
-    } else value = readForm(kind);
+    const saveButton = $('button[type="submit"]', form);
+    if (saveButton.disabled) return;
+    const value = readForm(kind);
     if (id) value.id = id;
     let errors = V.validate(kind, value, db);
-    let firstReading = null;
     if (kind === 'book' && !id && $('#firstReading').value === 'yes') {
-      firstReading = readForm('first-reading');
-      firstReading.bookId = -1;
+      const { bookId, ...firstReading } = readForm('first-reading');
       const candidate = { ...value, id: -1 };
-      const readingErrors = V.validate('reading', firstReading, {
+      const readingErrors = V.validate('reading', { ...firstReading, bookId: candidate.id }, {
         ...db,
         books: [...db.books, candidate],
       });
@@ -358,58 +388,30 @@ App.Main = (function () {
           Object.entries(readingErrors).map(([key, msg]) => [`first-${key}`, msg]),
         ),
       };
+      // Anexa a primeira leitura à mesma requisição que salva o livro.
+      value.firstReading = firstReading;
     }
-    let priorReading = null;
-    if (kind === 'reading' && id) {
-      priorReading = db.readings.find(r => r.id === id);
-      const yearNotAllowed = !['Read', 'Abandoned'].includes(value.status);
-      const gradeNotAllowed = !['Read', 'Abandoned'].includes(value.status);
-      const mustClear =
-        (yearNotAllowed && value.yearRead != null) || (gradeNotAllowed && value.grade != null);
-      if (mustClear && !confirm(S.messages.clearReadingFields)) return;
-      if (yearNotAllowed) value.yearRead = null;
-      if (gradeNotAllowed) value.grade = null;
-      if (priorReading.status === 'Want to read' && value.status !== 'Want to read')
-        value.priority = null;
+    for (const input of form.querySelectorAll('input:invalid')) {
+      if (input.validity.badInput && !input.closest('.field').hidden) {
+        errors[input.id] = S.messages.invalidNumber;
+      }
     }
-    if (kind === 'reading' && value.status !== 'Want to read') value.priority = null;
-    if (kind === 'reading') errors = V.validate('reading', value, db);
+    showErrors(errors);
     if (Object.keys(errors).length) {
-      showErrors(errors);
       return;
     }
-    let saved;
+    saveButton.disabled = true;
     try {
-      if (kind === 'book') {
-        for (const name of newThemeNames) {
-          let theme = db.themes.find(t => t.name.toLocaleLowerCase() === name.toLocaleLowerCase());
-          if (!theme) {
-            theme = await App.Store.saveRecord('themes', { name });
-            db = await App.Store.getAll();
-          }
-          value.themeIds.push(theme.id);
-        }
-        value.themeIds = [...new Set(value.themeIds)];
-      }
       const collection = kind === 'author' ? 'authors' : kind === 'book' ? 'books' : 'readings';
-      const record = id ? { ...db[collection].find(x => x.id === id), ...value, id } : value;
-      saved = await App.Store.saveRecord(collection, record);
+      await App.Store.saveRecord(collection, value);
+      $('#editor').close();
+      await refresh();
+      notify(S.messages.saved);
     } catch (error) {
       showStoreError(error);
-      return;
+    } finally {
+      saveButton.disabled = false;
     }
-    if (kind === 'book' && firstReading) {
-      firstReading.bookId = saved.id;
-      try {
-        await App.Store.saveRecord('readings', firstReading);
-      } catch (error) {
-        showStoreError(error, 'first-');
-        return;
-      }
-    }
-    $('#editor').close();
-    await refresh();
-    notify(S.messages.saved);
   }
   async function handleAction(event) {
     const button = event.target.closest('[data-action]');
@@ -440,18 +442,18 @@ App.Main = (function () {
         await refresh();
         notify(S.messages.deleted);
       } catch (error) {
-        alert(error.message);
+        alert(translateError(error.message));
       }
     }
     if (action === 'delete-book') {
-      const readings = db.readings.filter(r => r.bookId === id);
-      if (!confirm(S.messages.deleteBook.replace('{count}', readings.length))) return;
       try {
+        const readings = await App.Store.getBookReadings(id);
+        if (!confirm(S.messages.deleteBook.replace('{count}', readings.length))) return;
         await App.Store.deleteRecord('books', id);
         await refresh();
         notify(S.messages.deleted);
       } catch (error) {
-        alert(error.message);
+        alert(translateError(error.message));
       }
     }
     if (action === 'delete-reading') {
@@ -461,11 +463,12 @@ App.Main = (function () {
         await refresh();
         notify(S.messages.deleted);
       } catch (error) {
-        alert(error.message);
+        alert(translateError(error.message));
       }
     }
   }
   function switchPage(page) {
+    activePage = page;
     document
       .querySelectorAll('.page')
       .forEach(el => el.classList.toggle('active', el.id === `page-${page}`));
@@ -473,18 +476,52 @@ App.Main = (function () {
       .querySelectorAll('.nav-button')
       .forEach(el => el.classList.toggle('active', el.dataset.page === page));
     const input = $('#global-search');
-    const searchText = S.table.search.replace('{page}', page);
+    const searchText = t(App.Strings.table.search.replace('{page}', page));
     input.placeholder = searchText;
     input.setAttribute('aria-label', searchText.replace('…', ''));
   }
   async function resetData() {
     if (!confirm(S.messages.resetConfirm)) return;
-    db = await App.Store.reset();
-    render();
-    notify(S.messages.reset);
+    const button = $('#reset-data');
+    button.disabled = true;
+    try {
+      db = await App.Store.reset();
+      pages = { readings: 1, books: 1, authors: 1 };
+      for (const page of ['books', 'authors']) App.CatalogFilters.clear(page);
+      App.CatalogFilters.refresh(db);
+      render();
+      notify(S.messages.reset);
+    } catch (error) {
+      alert(translateError(error.message));
+    } finally {
+      button.disabled = false;
+    }
   }
   function bind() {
     document.addEventListener('click', handleAction);
+    $('#language-picker').addEventListener('click', event => {
+      const button = event.target.closest('[data-language]');
+      if (!button) return;
+      App.Locale.set(button.dataset.language);
+      $('#language-picker').open = false;
+      $('#language-flag').focus();
+      switchPage(activePage);
+      App.CatalogFilters.refresh(db);
+      render();
+    });
+    for (const filters of document.querySelectorAll('[data-filters]')) {
+      const page = filters.dataset.filters;
+      const apply = () => {
+        pages[page] = 1;
+        render();
+      };
+      filters.addEventListener('change', apply);
+      filters.addEventListener('click', event => {
+        if (!event.target.closest('[data-clear-filters]')) return;
+        App.CatalogFilters.clear(page);
+        apply();
+      });
+    }
     for (const [id, key] of [
       ['reading-pager', 'readings'],
       ['book-pager', 'books'],
@@ -520,6 +557,22 @@ App.Main = (function () {
       if (e.target.id === 'status') onStatusChange(e.target, '');
       if (e.target.id === 'first-status') onStatusChange(e.target, 'first-');
     });
+    $('#form-fields').addEventListener('input', event => {
+      if (!event.target.matches('[data-choice-search]')) return;
+      const list = event.target.nextElementSibling;
+      const query = searchKey(event.target.value);
+      let hasMatch = false;
+      for (const choice of list.querySelectorAll('.choice')) {
+        choice.hidden = !searchKey(choice.textContent).includes(query);
+        if (!choice.hidden) hasMatch = true;
+      }
+      $('.choice-empty', list).hidden = hasMatch;
+    });
+    $('#form-fields').addEventListener('keydown', event => {
+      if (event.key === 'Enter' && event.target.matches('[data-choice-search]')) {
+        event.preventDefault();
+      }
+    });
     document.querySelectorAll('.sort').forEach(b =>
       b.addEventListener('click', () => {
         if (sortKey === b.dataset.sort) sortDirection *= -1;
@@ -532,8 +585,11 @@ App.Main = (function () {
     );
   }
   async function init() {
+    App.Locale.apply();
+    switchPage(activePage);
+    db = await App.Store.getAll();
+    App.CatalogFilters.refresh(db);
     bind();
-    db = await App.Store.initialize();
     render();
   }
   return { init };
@@ -542,7 +598,7 @@ document.addEventListener('DOMContentLoaded', () =>
   App.Main.init().catch(error => {
     console.error(error);
     const n = document.querySelector('#notice');
-    n.textContent = App.Strings.messages.startError.replace('{error}', error.message);
+    n.textContent = App.Locale.strings.messages.startError.replace('{error}', App.Locale.error(error.message));
     n.classList.add('show');
   }),
 );

@@ -6,37 +6,44 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#24483f" />
   <title>Reading Tracker</title>
-  <link rel="stylesheet" href="css/tracker.css" />
+  <link rel="stylesheet" href="css/tracker.css?v=3" />
 </head>
 
 <body>
   <header class="topbar">
     <a class="brand" href="#readings">Reading Tracker</a>
-    <nav aria-label="Main navigation">
-      <button class="nav-button active" data-page="readings">Reading log</button>
-      <button class="nav-button" data-page="books">Books</button>
-      <button class="nav-button" data-page="authors">Authors</button>
+    <nav aria-label="Main navigation" data-i18n-aria="Main navigation">
+      <button class="nav-button active" data-page="readings" data-i18n="Reading log">Reading log</button>
+      <button class="nav-button" data-page="books" data-i18n="Books">Books</button>
+      <button class="nav-button" data-page="authors" data-i18n="Authors">Authors</button>
     </nav>
     <label class="search-box"><span aria-hidden="true">⌕</span><input id="global-search" type="search"
         placeholder="Search this section…" aria-label="Search current section"></label>
-    <button class="button button-light" id="reset-data">Reset data</button>
+    <button class="button button-light" id="reset-data" data-i18n="Reset data">Reset data</button>
+    <details class="language-picker" id="language-picker">
+      <summary id="language-flag" aria-label="Language" data-i18n-aria="Language"><span class="flag" data-flag="en-US" aria-hidden="true"></span></summary>
+      <div>
+        <button type="button" data-language="en-US" lang="en-US"><span class="flag" data-flag="en-US" aria-hidden="true"></span> English (US)</button>
+        <button type="button" data-language="pt-BR" lang="pt-BR"><span class="flag" data-flag="pt-BR" aria-hidden="true"></span> Português (Brasil)</button>
+      </div>
+    </details>
   </header>
   <main class="wrap">
     <section class="page active" id="page-readings">
       <div class="heading">
         <div>
-          <p class="eyebrow">YOUR READING HISTORY</p>
-          <h1>Reading log</h1>
-          <p class="muted">Every reading, including books you plan to read.</p>
-        </div><button class="button" id="add-reading">Add reading</button>
+          <p class="eyebrow" data-i18n="YOUR READING HISTORY">YOUR READING HISTORY</p>
+          <h1 data-i18n="Reading log">Reading log</h1>
+          <p class="muted" data-i18n="Every reading, including books you plan to read.">Every reading, including books you plan to read.</p>
+        </div><button class="button" id="add-reading" data-i18n="Add reading">Add reading</button>
       </div>
       <div class="metrics" id="metrics"></div>
-      <section class="insights" aria-label="Reading insights">
+      <section class="insights" aria-label="Reading insights" data-i18n-aria="Reading insights">
         <div class="insight-card">
           <div class="insight-heading">
             <div>
-              <p class="eyebrow">AT A GLANCE</p>
-              <h2>Reading mix</h2>
+              <p class="eyebrow" data-i18n="AT A GLANCE">AT A GLANCE</p>
+              <h2 data-i18n="Reading mix">Reading mix</h2>
             </div><span class="insight-icon">◒</span>
           </div>
           <div id="status-chart" class="status-chart"></div>
@@ -45,8 +52,8 @@
         <div class="insight-card rating-card">
           <div class="insight-heading">
             <div>
-              <p class="eyebrow">YOUR SCORES</p>
-              <h2>Rating snapshot</h2>
+              <p class="eyebrow" data-i18n="YOUR SCORES">YOUR SCORES</p>
+              <h2 data-i18n="Rating snapshot">Rating snapshot</h2>
             </div><span class="insight-icon">✦</span>
           </div>
           <div id="rating-snapshot"></div>
@@ -56,67 +63,70 @@
         <table>
           <thead>
             <tr>
-              <th><button class="sort" data-sort="title">Title ↕</button></th>
-              <th><button class="sort" data-sort="authors">Authors ↕</button></th>
-              <th><button class="sort" data-sort="status">Status ↕</button></th>
-              <th><button class="sort" data-sort="yearRead">Year read ↕</button></th>
-              <th><button class="sort" data-sort="grade">Grade ↕</button></th>
-              <th>Actions</th>
+              <th><button class="sort" data-sort="title"><span data-i18n="Title">Title</span> ↕</button></th>
+              <th><button class="sort" data-sort="authors"><span data-i18n="Authors">Authors</span> ↕</button></th>
+              <th><button class="sort" data-sort="status"><span data-i18n="Status">Status</span> ↕</button></th>
+              <th><button class="sort" data-sort="yearRead"><span data-i18n="Year read">Year read</span> ↕</button></th>
+              <th><button class="sort" data-sort="grade"><span data-i18n="Grade">Grade</span> ↕</button></th>
+              <th data-i18n="Actions">Actions</th>
             </tr>
           </thead>
           <tbody id="reading-rows"></tbody>
         </table>
       </div>
-      <div class="pager" id="reading-pager" aria-label="Reading pages"></div>
+      <div class="pager" id="reading-pager" aria-label="Reading pages" data-i18n-aria="Reading pages"></div>
     </section>
     <section class="page" id="page-books">
       <div class="heading">
         <div>
-          <p class="eyebrow">YOUR CATALOG</p>
-          <h1>Books</h1>
-          <p class="muted">Works, authors, publication details and themes.</p>
-        </div><button class="button" id="add-book">Add book</button>
+          <p class="eyebrow" data-i18n="YOUR CATALOG">YOUR CATALOG</p>
+          <h1 data-i18n="Books">Books</h1>
+          <p class="muted" data-i18n="Works, authors, publication details and themes.">Works, authors, publication details and themes.</p>
+        </div><button class="button" id="add-book" data-i18n="Add book">Add book</button>
       </div>
+      <div class="catalog-filters" data-filters="books" role="group" aria-label="Book filters" data-i18n-aria="Book filters"></div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Title</th>
-              <th>Authors</th>
-              <th>Year</th>
-              <th>Form</th>
-              <th>Themes</th>
-              <th>Actions</th>
+              <th data-i18n="Title">Title</th>
+              <th data-i18n="Authors">Authors</th>
+              <th data-i18n="Year">Year</th>
+              <th data-i18n="Form">Form</th>
+              <th data-i18n="Content">Content</th>
+              <th data-i18n="Themes">Themes</th>
+              <th data-i18n="Actions">Actions</th>
             </tr>
           </thead>
           <tbody id="book-rows"></tbody>
         </table>
       </div>
-      <div class="pager" id="book-pager" aria-label="Book pages"></div>
+      <div class="pager" id="book-pager" aria-label="Book pages" data-i18n-aria="Book pages"></div>
     </section>
     <section class="page" id="page-authors">
       <div class="heading">
         <div>
-          <p class="eyebrow">PEOPLE BEHIND THE BOOKS</p>
-          <h1>Authors</h1>
-          <p class="muted">Author records use a fixed list of countries from the seed data.</p>
-        </div><button class="button" id="add-author">Add author</button>
+          <p class="eyebrow" data-i18n="PEOPLE BEHIND THE BOOKS">PEOPLE BEHIND THE BOOKS</p>
+          <h1 data-i18n="Authors">Authors</h1>
+          <p class="muted" data-i18n="Author records use a fixed list of countries from the seed data.">Author records use a fixed list of countries from the seed data.</p>
+        </div><button class="button" id="add-author" data-i18n="Add author">Add author</button>
       </div>
+      <div class="catalog-filters" data-filters="authors" role="group" aria-label="Author filters" data-i18n-aria="Author filters"></div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Nationality</th>
-              <th>Birth</th>
-              <th>Death</th>
-              <th>Actions</th>
+              <th data-i18n="Name">Name</th>
+              <th data-i18n="Nationality">Nationality</th>
+              <th data-i18n="Birth">Birth</th>
+              <th data-i18n="Death">Death</th>
+              <th data-i18n="Actions">Actions</th>
             </tr>
           </thead>
           <tbody id="author-rows"></tbody>
         </table>
       </div>
-      <div class="pager" id="author-pager" aria-label="Author pages"></div>
+      <div class="pager" id="author-pager" aria-label="Author pages" data-i18n-aria="Author pages"></div>
     </section>
     <p class="notice" id="notice" role="status" aria-live="polite"></p>
   </main>
@@ -126,18 +136,20 @@
         <div>
           <p class="eyebrow" id="form-kicker">RECORD</p>
           <h2 id="form-title">Add record</h2>
-        </div><button class="close" type="button" id="close-editor" aria-label="Close">×</button>
+        </div><button class="close" type="button" id="close-editor" aria-label="Close" data-i18n-aria="Close">×</button>
       </div>
       <div class="form-grid" id="form-fields"></div>
       <div class="dialog-actions"><button class="button button-light" type="button"
-          id="cancel-editor">Cancel</button><button class="button" type="submit">Save</button></div>
+          id="cancel-editor" data-i18n="Cancel">Cancel</button><button class="button" type="submit" data-i18n="Save">Save</button></div>
     </form>
   </dialog>
-  <script src="js/strings.js?v=2"></script>
-  <script src="js/store.js?v=2"></script>
-  <script src="js/validation.js?v=2"></script>
-  <script src="js/render.js?v=2"></script>
-  <script src="js/main.js?v=2"></script>
+  <script src="js/strings.js?v=3"></script>
+  <script src="js/locale.js?v=3"></script>
+  <script src="js/catalog-filters.js?v=3"></script>
+  <script src="js/store.js?v=3"></script>
+  <script src="js/validation.js?v=3"></script>
+  <script src="js/render.js?v=3"></script>
+  <script src="js/main.js?v=3"></script>
 </body>
 
 </html>
