@@ -160,7 +160,9 @@ An invalid request returns `400`. A missing resource returns `404`. A blocked au
 
 ## Video and submission
 
-[Watch the Delivery 2 demonstration video](https://www.youtube.com/watch?v=KNRwCEVxfVo).
+[![Watch the Delivery 2 demonstration on YouTube](https://i.ytimg.com/vi/KNRwCEVxfVo/hqdefault.jpg)](https://www.youtube.com/watch?v=KNRwCEVxfVo)
+
+[Watch the Delivery 2 demonstration on YouTube](https://www.youtube.com/watch?v=KNRwCEVxfVo).
 
 The team must record and upload the video with access via its link, add the link here, agree on a self-assessment from 0.0 to 5.0, publish the repository and tag, and send the submission email by **December 11, 2026, 23:59 Brasília time**.
 
