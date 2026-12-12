@@ -158,17 +158,8 @@ An invalid request returns `400`. A missing resource returns `404`. A blocked au
 | Claude | 1 | Drafted and reviewed the README. Updated the browser store error format and deletion rules. Helped with formatting, author editing, sorting, and centralized UI text. |
 | OpenAI Codex | 2 | Used to interpret requirements, implement the Spring Boot API and persistence, integrate the existing front end, write and run checks, and draft the README and recording outline. Affected the Maven setup, `back-end/`, `front-end/`, and the submission documentation. |
 
-## Video and submission
+## Demonstration video
 
 [![Watch the Delivery 2 demonstration on YouTube](https://i.ytimg.com/vi/KNRwCEVxfVo/hqdefault.jpg)](https://www.youtube.com/watch?v=KNRwCEVxfVo)
 
 [Watch the Delivery 2 demonstration on YouTube](https://www.youtube.com/watch?v=KNRwCEVxfVo).
-
-The team must record and upload the video with access via its link, add the link here, agree on a self-assessment from 0.0 to 5.0, publish the repository and tag, and send the submission email by **December 11, 2026, 23:59 Brasília time**.
-
-```sh
-git tag delivery-2
-git push origin delivery-2
-```
-
-Tag the reviewed commit selected for grading. One team member sends the public repository link, video link, and self-assessment to `pagliares@bcc.unifal-mg.edu.br` with the subject `Reading Tracker – Delivery 2 – [student names]` and copies the other members.
